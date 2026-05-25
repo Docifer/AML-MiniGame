@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AML PATROL v3 — FinX Amanet</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+:root {
+  --bg:#080814; --panel:#0e0e24; --panel2:#13132e;
+  --border:#252550; --border2:#353570;
+  --accent:#00ff88; --danger:#ff3355; --warn:#ffcc00; --info:#55ccff;
+  --text:#dcdcf5; --dim:#9090c0; --hist:#c0c0e0; --px:2px;
+  --accept-bg:rgba(0,255,136,.07); --refuse-bg:rgba(255,51,85,.07); --warn-bg:rgba(255,204,0,.07);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'VT323',monospace;font-size:19px;min-height:100vh;display:flex;flex-direction:column;align-items:center;overflow-x:hidden;}
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.06) 2px,rgba(0,0,0,.06) 4px);pointer-events:none;z-index:9999;}
+.px-box{border:var(--px) solid var(--border);box-shadow:var(--px) var(--px) 0 var(--border);background:var(--panel);}
+
+/* HEADER */
+#header{width:100%;max-width:980px;padding:14px 22px 9px;display:flex;justify-content:space-between;align-items:flex-end;border-bottom:var(--px) solid var(--border);}
+#title{font-family:'Press Start 2P',monospace;font-size:11px;color:var(--accent);text-shadow:0 0 14px var(--accent);line-height:1.7;}
+#title span{display:block;font-size:7px;color:var(--dim);margin-top:3px;}
+#hud{display:flex;gap:20px;}
+.hud-item{text-align:right;}
+.hud-label{color:var(--dim);font-size:11px;display:block;font-family:'Press Start 2P',monospace;}
+.hud-val{color:var(--accent);font-family:'Press Start 2P',monospace;font-size:10px;}
+.hud-val.danger{color:var(--danger);}
+
+#progress-wrap{width:100%;max-width:980px;padding:6px 22px;display:flex;gap:5px;}
+.prog-cell{flex:1;height:7px;background:var(--border);transition:background .3s;}
+.prog-cell.done-ok{background:var(--accent);}
+.prog-cell.done-bad{background:var(--danger);}
+.prog-cell.current{background:var(--warn);animation:blink .8s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+
+#timer-wrap{width:100%;max-width:980px;padding:0 22px 4px;}
+#timer-bar{height:4px;background:var(--accent);transition:width 1s linear,background .4s;}
+
+/* MAIN GRID */
+#game-area{width:100%;max-width:980px;padding:12px 22px 22px;display:grid;grid-template-columns:200px 1fr;gap:14px;}
+
+/* LEFT: avatar + info */
+#left-col{display:flex;flex-direction:column;gap:10px;}
+
+#avatar-stage{width:192px;height:256px;position:relative;overflow:hidden;border:var(--px) solid var(--border);background:#09091e;box-shadow:var(--px) var(--px) 0 var(--border);display:flex;align-items:flex-end;justify-content:center;}
+#avatar-stage::before{content:'';position:absolute;bottom:0;left:0;right:0;height:40px;background:linear-gradient(to top,#09091e,transparent);z-index:3;pointer-events:none;}
+#avatar-stage::after{content:'';position:absolute;bottom:32px;left:8px;right:8px;height:2px;background:var(--border);z-index:2;}
+#av-canvas{position:relative;z-index:4;image-rendering:pixelated;transform:translateX(130%);}
+#av-canvas.walk-in{animation:walkin .7s cubic-bezier(.22,1,.36,1) forwards;}
+@keyframes walkin{0%{transform:translateX(130%)}65%{transform:translateX(-7px)}83%{transform:translateX(4px)}100%{transform:translateX(0)}}
+
+#risk-badge{font-family:'Press Start 2P',monospace;font-size:7px;padding:7px 8px;text-align:center;letter-spacing:1px;border:var(--px) solid;line-height:1.5;}
+#risk-badge.low{color:var(--accent);border-color:var(--accent);background:rgba(0,255,136,.07);}
+#risk-badge.med{color:var(--warn);border-color:var(--warn);background:rgba(255,204,0,.07);}
+#risk-badge.high{color:var(--danger);border-color:var(--danger);background:rgba(255,51,85,.07);}
+
+#info-box{padding:14px;}
+.box-title{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--dim);letter-spacing:1px;margin-bottom:10px;}
+.field-row{display:flex;margin-bottom:6px;gap:6px;flex-wrap:wrap;}
+.field-label{color:var(--dim);font-size:15px;min-width:88px;flex-shrink:0;}
+.field-val{color:var(--text);font-size:17px;line-height:1.3;}
+.field-val.bad{color:var(--danger);}
+
+/* RIGHT COL */
+#right-col{display:flex;flex-direction:column;gap:12px;}
+
+/* TX + HISTORY row */
+#top-right{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+#tx-box,#hist-box{padding:14px;}
+.tx-amount{font-family:'Press Start 2P',monospace;font-size:14px;color:var(--accent);margin-bottom:5px;}
+.tx-amount.large{color:var(--warn);}
+.tx-amount.huge{color:var(--danger);}
+.tx-detail,.hist-text{font-size:16px;color:var(--hist);line-height:1.5;white-space:pre-line;}
+
+/* DRAG & DROP ZONE */
+#flags-arena{padding:14px;display:flex;flex-direction:column;gap:10px;}
+#flags-arena-title{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--warn);letter-spacing:1px;margin-bottom:2px;}
+#flags-instruction{font-size:15px;color:var(--dim);margin-bottom:8px;}
+
+#flags-source{display:flex;flex-wrap:wrap;gap:8px;min-height:44px;padding:8px;border:1px dashed var(--border2);background:rgba(255,255,255,.02);}
+
+#drop-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px;}
+
+.drop-zone{min-height:80px;padding:10px;border:2px dashed;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;transition:background .2s,border-color .2s;position:relative;}
+.drop-zone-label{font-family:'Press Start 2P',monospace;font-size:7px;letter-spacing:1px;margin-bottom:6px;display:block;width:100%;}
+#zone-alert{border-color:var(--danger);background:rgba(255,51,85,.04);}
+#zone-alert .drop-zone-label{color:var(--danger);}
+#zone-alert.drag-over{background:rgba(255,51,85,.12);border-color:var(--danger);}
+#zone-normal{border-color:var(--accent);background:rgba(0,255,136,.04);}
+#zone-normal .drop-zone-label{color:var(--accent);}
+#zone-normal.drag-over{background:rgba(0,255,136,.12);border-color:var(--accent);}
+
+.flag-chip{padding:5px 10px;font-size:15px;cursor:grab;user-select:none;border:1px solid var(--border2);background:var(--panel2);color:var(--text);transition:transform .1s,box-shadow .1s;touch-action:none;}
+.flag-chip:hover{border-color:var(--dim);background:#1a1a38;}
+.flag-chip.dragging{opacity:.4;transform:scale(.97);}
+.flag-chip.correct-chip{border-color:var(--accent);color:var(--accent);background:rgba(0,255,136,.06);}
+.flag-chip.wrong-chip{border-color:var(--danger);color:var(--danger);background:rgba(255,51,85,.06);}
+
+/* DECISION */
+#decision-area{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:10px;}
+#decision-prompt{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--dim);letter-spacing:1px;}
+#decision-btns{display:flex;gap:12px;}
+.btn{font-family:'Press Start 2P',monospace;font-size:9px;padding:12px 18px;cursor:pointer;border:var(--px) solid;background:var(--panel);letter-spacing:1px;transition:transform .1s,box-shadow .1s;user-select:none;}
+.btn:active{transform:translate(2px,2px);box-shadow:none!important;}
+.btn:disabled{opacity:.35;cursor:default;pointer-events:none;}
+.btn-accept{color:var(--accent);border-color:var(--accent);box-shadow:3px 3px 0 var(--accent);}
+.btn-accept:hover:not(:disabled){background:rgba(0,255,136,.1);}
+.btn-refuse{color:var(--danger);border-color:var(--danger);box-shadow:3px 3px 0 var(--danger);}
+.btn-refuse:hover:not(:disabled){background:rgba(255,51,85,.1);}
+.btn-report{color:var(--warn);border-color:var(--warn);box-shadow:3px 3px 0 var(--warn);}
+.btn-report:hover:not(:disabled){background:rgba(255,204,0,.1);}
+
+#flags-counter{font-size:16px;color:var(--dim);}
+#flags-counter span{color:var(--warn);font-family:'Press Start 2P',monospace;font-size:9px;}
+
+/* FEEDBACK */
+#feedback{grid-column:1/-1;display:none;flex-direction:column;gap:10px;padding:18px;}
+#feedback.show{display:flex;}
+.fb-result{font-family:'Press Start 2P',monospace;font-size:11px;margin-bottom:4px;}
+.fb-result.correct{color:var(--accent);}
+.fb-result.wrong{color:var(--danger);}
+.fb-section-title{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--dim);letter-spacing:1px;margin:6px 0 4px;}
+.fb-explain{font-size:18px;color:var(--text);line-height:1.6;max-width:720px;}
+.fb-law{font-size:15px;color:var(--info);line-height:1.5;padding:9px 12px;border-left:3px solid var(--info);background:rgba(85,204,255,.05);max-width:720px;}
+.fb-flags-review{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
+.btn-next{font-family:'Press Start 2P',monospace;font-size:8px;padding:11px 16px;cursor:pointer;border:var(--px) solid var(--accent);background:var(--panel);color:var(--accent);box-shadow:3px 3px 0 var(--accent);align-self:flex-start;margin-top:6px;}
+.btn-next:hover{background:rgba(0,255,136,.1);}
+.btn-next:active{transform:translate(2px,2px);box-shadow:none;}
+
+/* FLASH */
+#flash-overlay{position:fixed;inset:0;pointer-events:none;z-index:5000;opacity:0;transition:opacity .07s;}
+#flash-overlay.ok{background:rgba(0,255,136,.15);opacity:1;}
+#flash-overlay.bad{background:rgba(255,51,85,.2);opacity:1;}
+
+/* SCREENS */
+.screen{display:none;flex-direction:column;align-items:center;justify-content:center;min-height:65vh;width:100%;max-width:980px;padding:36px 22px;text-align:center;gap:16px;}
+.screen.active{display:flex;}
+.screen-title{font-family:'Press Start 2P',monospace;font-size:13px;color:var(--accent);text-shadow:0 0 16px var(--accent);line-height:1.9;}
+.screen-sub{font-size:19px;color:var(--dim);max-width:520px;line-height:1.6;}
+.px-deco{font-family:'Press Start 2P',monospace;font-size:9px;color:var(--border);letter-spacing:3px;}
+.rules-list{font-size:16px;color:var(--dim);text-align:left;line-height:2.3;max-width:460px;}
+.score-big{font-family:'Press Start 2P',monospace;font-size:26px;margin:6px 0;}
+.grade-S{color:var(--accent);text-shadow:0 0 18px var(--accent);}
+.grade-A{color:#88ff44;}.grade-B{color:var(--warn);}.grade-C{color:#ff8800;}
+.grade-F{color:var(--danger);text-shadow:0 0 18px var(--danger);}
+.result-breakdown{font-size:17px;line-height:2.2;color:var(--text);text-align:left;}
+.result-breakdown span{color:var(--accent);font-family:'Press Start 2P',monospace;font-size:9px;}
+.result-breakdown span.bad{color:var(--danger);}
+
+/* REGISTER FORM */
+#register-form{display:flex;flex-direction:column;gap:12px;width:100%;max-width:400px;}
+.reg-input{font-family:'VT323',monospace;font-size:20px;padding:10px 14px;background:var(--panel2);border:var(--px) solid var(--border2);color:var(--text);outline:none;width:100%;}
+.reg-input:focus{border-color:var(--accent);}
+.reg-input::placeholder{color:var(--dim);}
+.reg-label{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--dim);margin-bottom:3px;}
+
+/* LEADERBOARD */
+#leaderboard-wrap{width:100%;max-width:600px;}
+.lb-title{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--info);margin-bottom:10px;letter-spacing:1px;}
+.lb-row{display:grid;grid-template-columns:30px 1fr 80px 60px 50px;gap:8px;padding:6px 10px;font-size:16px;border-bottom:1px solid var(--border);align-items:center;}
+.lb-row.header{color:var(--dim);font-size:13px;font-family:'Press Start 2P',monospace;font-size:7px;}
+.lb-row.me{background:rgba(0,255,136,.07);color:var(--accent);}
+.lb-rank{color:var(--dim);font-family:'Press Start 2P',monospace;font-size:9px;}
+.lb-rank.gold{color:var(--warn);}
+.lb-score{color:var(--accent);font-family:'Press Start 2P',monospace;font-size:10px;}
+.lb-grade{font-family:'Press Start 2P',monospace;font-size:9px;}
+</style>
+</head>
+<body>
+
+<div id="flash-overlay"></div>
+
+<!-- ===== REGISTER ===== -->
+<div class="screen active" id="screen-register">
+  <div class="px-deco">▓▒░ AML PATROL v3 ░▒▓</div>
+  <div class="screen-title">AML PATROL<br><span style="font-size:8px;color:var(--dim)">FINX AMANET // v3.0</span></div>
+  <div class="screen-sub">Identifică-te pentru a înregistra scorul în clasament.</div>
+  <div id="register-form">
+    <div>
+      <div class="reg-label">NUME</div>
+      <input class="reg-input" id="inp-nume" placeholder="ex: Ionescu" maxlength="40">
+    </div>
+    <div>
+      <div class="reg-label">PRENUME</div>
+      <input class="reg-input" id="inp-prenume" placeholder="ex: Maria" maxlength="40">
+    </div>
+    <div>
+      <div class="reg-label">AGENȚIE</div>
+      <input class="reg-input" id="inp-agentie" placeholder="ex: Cluj-01" maxlength="40">
+    </div>
+  </div>
+  <button class="btn btn-accept" onclick="registerAndStart()" style="font-size:9px;padding:14px 24px;">▶ ÎNCEPE MISIUNEA</button>
+  <div class="rules-list">
+    ✦ <span style="color:var(--warn)">TRAGE</span> semnele de alertă în zonele corecte<br>
+    ✦ Apoi decide: <span style="color:var(--accent)">ACCEPTĂ</span> / <span style="color:var(--danger)">REFUZĂ</span> / <span style="color:var(--warn)">RAPORTEAZĂ</span><br>
+    ✦ Referința legală apare <span style="color:var(--text)">după</span> decizie<br>
+    ✦ Scorul tău apare în clasamentul live
+  </div>
+  <div class="px-deco">▓▒░░░░░░░░░░░░░░░░░▒▓</div>
+</div>
+
+<!-- ===== GAME ===== -->
+<div id="game-screen" style="display:none;width:100%;max-width:980px;flex-direction:column;">
+  <div id="header">
+    <div id="title">AML PATROL <span>FINX AMANET // OPERATOR TRAINING v3</span></div>
+    <div id="hud">
+      <div class="hud-item"><span class="hud-label">CLIENT</span><span class="hud-val" id="hud-client">1/10</span></div>
+      <div class="hud-item"><span class="hud-label">SCOR</span><span class="hud-val" id="hud-score">0</span></div>
+      <div class="hud-item"><span class="hud-label">VIEȚI</span><span class="hud-val danger" id="hud-lives">❤ ❤ ❤</span></div>
+    </div>
+  </div>
+  <div id="progress-wrap"></div>
+  <div id="timer-wrap"><div id="timer-bar"></div></div>
+
+  <div id="game-area">
+    <!-- LEFT -->
+    <div id="left-col">
+      <div id="avatar-stage"><canvas id="av-canvas" width="144" height="224"></canvas></div>
+      <div id="risk-badge" class="low">—</div>
+      <div class="px-box" id="info-box">
+        <div class="box-title">// FIȘĂ CLIENT //</div>
+        <div class="field-row"><span class="field-label">NUME:</span><span class="field-val" id="f-name">—</span></div>
+        <div class="field-row"><span class="field-label">CNP:</span><span class="field-val" id="f-cnp">—</span></div>
+        <div class="field-row"><span class="field-label">ACT ID:</span><span class="field-val" id="f-id">—</span></div>
+        <div class="field-row"><span class="field-label">CETĂȚENIE:</span><span class="field-val" id="f-citizen">—</span></div>
+        <div class="field-row"><span class="field-label">OCUPAȚIE:</span><span class="field-val" id="f-job">—</span></div>
+        <div class="field-row"><span class="field-label">BENEFICIAR:</span><span class="field-val" id="f-bene">—</span></div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div id="right-col">
+      <div id="top-right">
+        <div class="px-box" id="tx-box">
+          <div class="box-title">// TRANZACȚIE //</div>
+          <div class="tx-amount" id="tx-amount">—</div>
+          <div class="tx-detail" id="tx-detail">—</div>
+        </div>
+        <div class="px-box" id="hist-box">
+          <div class="box-title">// ISTORIC CLIENT //</div>
+          <div class="hist-text" id="history-text">—</div>
+        </div>
+      </div>
+
+      <!-- DRAG & DROP FLAGS ARENA -->
+      <div class="px-box" id="flags-arena">
+        <div id="flags-arena-title">// SORTEAZĂ SEMNELE DE ALERTĂ //</div>
+        <div id="flags-instruction">Trage fiecare element în zona potrivită ↓</div>
+        <div id="flags-source"></div>
+        <div id="drop-row">
+          <div class="drop-zone" id="zone-alert" ondragover="onDragOver(event,'alert')" ondragleave="onDragLeave(event,'alert')" ondrop="onDrop(event,'alert')">
+            <span class="drop-zone-label">⚠ SEMN DE ALERTĂ REAL</span>
+          </div>
+          <div class="drop-zone" id="zone-normal" ondragover="onDragOver(event,'normal')" ondragleave="onDragLeave(event,'normal')" ondrop="onDrop(event,'normal')">
+            <span class="drop-zone-label">✓ COMPORTAMENT NORMAL</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- DECISION -->
+      <div id="decision-area">
+        <div id="flags-counter">Sortează toate semnele pentru a debloca decizia — <span id="remaining-count">0</span> rămase</div>
+        <div id="decision-btns">
+          <button class="btn btn-accept" id="btn-accept" onclick="decide('accept')" disabled>✓ ACCEPTĂ</button>
+          <button class="btn btn-refuse" id="btn-refuse" onclick="decide('refuse')" disabled>✕ REFUZĂ</button>
+          <button class="btn btn-report" id="btn-report" onclick="decide('report')" disabled>⚑ RAPORTEAZĂ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FEEDBACK -->
+    <div class="px-box" id="feedback">
+      <div class="fb-result" id="fb-result">—</div>
+      <div class="fb-explain" id="fb-explain">—</div>
+      <div class="fb-section-title">// REFERINȚĂ LEGALĂ //</div>
+      <div class="fb-law" id="fb-law">—</div>
+      <div class="fb-section-title">// SEMNE IDENTIFICATE CORECT //</div>
+      <div class="fb-flags-review" id="fb-flags-review"></div>
+      <button class="btn-next" onclick="nextClient()">URMĂTOR CLIENT ▶</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== END ===== -->
+<div class="screen" id="screen-end">
+  <div class="screen-title" id="end-title">MISIUNE COMPLETĂ</div>
+  <div class="score-big" id="end-score">—</div>
+  <div class="result-breakdown" id="end-breakdown">—</div>
+  <div class="screen-sub" id="end-msg">—</div>
+  <div id="leaderboard-wrap">
+    <div class="lb-title">// CLASAMENT LIVE //</div>
+    <div id="lb-loading" style="color:var(--dim);font-size:16px;padding:10px;">Se încarcă...</div>
+    <div id="lb-table" style="display:none;"></div>
+  </div>
+  <button class="btn btn-accept" onclick="location.reload()" style="margin-top:8px;">↺ JOACĂ DIN NOU</button>
+</div>
+
+<script>
+const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbzAanitWAJpKt35WEvWzBK10Q_BBw9pPpdg9HnTO2d9W3uVI221YPCvyBJm8swPUStv/exec';
+
+// ============================================================
+// PIXEL ART ENGINE — 9px blocks, 16×24 grid = 144×216 canvas
+// Each row is a string of chars mapping to palette keys
+// ============================================================
+const BS = 9, GW = 16, GH = 24;
+
+function drawAv(canvas, def) {
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const p = def.p;
+  for (let r = 0; r < def.d.length && r < GH; r++) {
+    const row = def.d[r];
+    for (let c = 0; c < row.length && c < GW; c++) {
+      const k = row[c];
+      if (!k || k === '.' || !p[k]) continue;
+      ctx.fillStyle = p[k];
+      ctx.fillRect(c * BS, r * BS, BS, BS);
+    }
+  }
+}
+
+// Each avatar: 16 cols × 24 rows
+const AV = {
+  pensionar: {
+    p:{'.':'',A:'#eecfaa',a:'#ddbf97',H:'#d8d8d8',h:'#b0b0b0',C:'#2a3d5c',c:'#1e2e42',T:'#253248',S:'#667788',s:'#445566',W:'#f5f5f5',E:'#3a5a8a',P:'#cc9966',N:'#ffddbb',b:'#888899',X:'#1a1a1a'},
+    d:[
+      '......hHHHHHHh......',
+      '.....hHHHHHHHHh.....',
+      '.....HHaaaaaaaHH....',
+      '.....HHaaaaaaaHH....',
+      '.....HHaEXaEXaHH....',
+      '.....HHaaPaaaPaHH...',
+      '.....HHaaaaaaaHH....',
+      '.....HHaaPPPaaHH....',
+      '......HHaaaaHHH.....',
+      '.......aaaNaaa.......',
+      '......aaaaaaaaa......',
+      '.....CCCCCCCCCCC.....',
+      '.....CCWcCcCWcCC.....',
+      '.....CCcWCCCWcCC.....',
+      '.....CccCCCCCccC.....',
+      '.....CCCCCCCCCCC.....',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+    ]
+  },
+  profesoara: {
+    p:{'.':'',A:'#f2c9a0',a:'#e0b88a',H:'#5c2e0a',h:'#7a3e0e',C:'#d44470',c:'#b83360',T:'#ffffff',S:'#556677',s:'#334455',E:'#2244aa',P:'#ffaacc',N:'#ffccaa',X:'#1a1a1a',b:'#aa6644'},
+    d:[
+      '....hhHHHHHHHHhh....',
+      '....hHHHHHHHHHHh....',
+      '.....HHaaaaaaaHH....',
+      '.....HHaaaaaaaHH....',
+      '.....HHaEXaEXaHH....',
+      '.....HHaaPaaaPaHH...',
+      '.....HHaaaaaaaHH....',
+      '.....HHaaaPPaaHH....',
+      '..hHHHHaaaaHHHHHh...',
+      '..H....aaNaaa....H..',
+      '.....aaaaaaaaaa......',
+      '.....CCCCCCCCCCC.....',
+      '.....CCcTCCCTcCC.....',
+      '.....CCcTTCTTcCC.....',
+      '.....CCCcTTTcCCC.....',
+      '.....CCCCCCCCCCC.....',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSS.SSSS......',
+      '......SSSS.SSSS......',
+      '......SSSS.SSSS......',
+      '......SSSS.SSSS......',
+    ]
+  },
+  suspect: {
+    p:{'.':'',A:'#c49060',a:'#b08050',H:'#111118',h:'#1a1a28',C:'#1e1e32',c:'#151520',T:'#0e0e1e',S:'#2a2a44',s:'#1a1a30',E:'#cc2233',P:'#ff2244',N:'#e0a870',X:'#000000',K:'#ff1133',b:'#333355'},
+    d:[
+      '....HHHHHHHHHHHH....',
+      '...HHHHHHhHHHHHHH...',
+      '...HHHHHHhHHHHHHH...',
+      '...HHHaaaaaaaHHHH...',
+      '...HHHaEXaEXaHHHH...',
+      '...HHHaaPaaaPaHHH...',
+      '...HHHaaaaaaaHHHH...',
+      '...HHHaaaPPaaHHHH...',
+      '...HHHHaaaaaaHHHH...',
+      '.....aaaNaaaa........',
+      '....aaaaaaaaaaa......',
+      '....CCCCCCCCCCC......',
+      '....CCKCCcCCKcCC.....',
+      '....CKKCCCCKKkCC.....',
+      '....CCKKKKKKcCCC.....',
+      '....CCCCCCCCCCC......',
+      '.....SSSSSSSSS.......',
+      '.....SSSSSSSSS.......',
+      '.....SSSSSSSSS.......',
+      '.....SSSSSSSSS.......',
+      '.....SSS..SSSS.......',
+      '.....SSS..SSSS.......',
+      '.....SSS..SSSS.......',
+      '.....SSS..SSSS.......',
+    ]
+  },
+  hijab: {
+    p:{'.':'',A:'#c8906a',a:'#b07858',H:'#141420',h:'#1e1e2e',C:'#1e4488',c:'#163370',T:'#2255aa',S:'#334488',s:'#2a3477',E:'#224488',P:'#aabbff',N:'#e0a880',X:'#1a1a1a',V:'#3366cc',b:'#ccddff'},
+    d:[
+      '....hHHHHHHHHHhh....',
+      '...hHHHHHHHHHHHHh...',
+      '...HHHHaaaaaaaHHHH..',
+      '...HHHHaaaaaaaHHHH..',
+      '...HHHHaEXaEXaHHHH..',
+      '...HHHHaaPaaaPaHHH..',
+      '...HHHHaaaaaaaHHHH..',
+      '...HHHHaaaPPaaHHHH..',
+      '...HHHHHaaaHHHHHHH..',
+      '....HHHHaNaHHHHHH...',
+      '.....aaaaaaaaaa......',
+      '.....CCCCCCCCCCC.....',
+      '.....CCVCcCCVcCC.....',
+      '.....CCVVCCVVcCC.....',
+      '.....CCCVVVVcCCC.....',
+      '.....CCCCCCCCCCC.....',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSS.SSSS......',
+      '......SSSS.SSSS......',
+      '......SSSS.SSSS......',
+      '......SSSS.SSSS......',
+    ]
+  },
+  pep: {
+    p:{'.':'',A:'#eec8a0',a:'#ddb88a',H:'#2e1a08',h:'#402208',C:'#1a2e50',c:'#0e2040',T:'#cc1122',S:'#223355',s:'#1a2844',E:'#1a3388',P:'#ff3344',N:'#ffddbb',X:'#1a1a1a',W:'#f0f0f0',b:'#aabbcc'},
+    d:[
+      '.....hHHHHHHHHh......',
+      '....hHHHHHHHHHHh.....',
+      '.....HHaaaaaaaHH.....',
+      '.....HHaaaaaaaHH.....',
+      '.....HHaEXaEXaHH.....',
+      '.....HHaaPaaaPaHH....',
+      '.....HHaaaaaaaHH.....',
+      '.....HHaaaPPaaHH.....',
+      '......HHaaaaHHH......',
+      '.......aaaNaaa.......',
+      '......aaWWWaaaa......',
+      '.....CCCWTWcCCCC.....',
+      '.....CCcTTTcCCCC.....',
+      '.....CCcTTTcCCCC.....',
+      '.....CCCTTTcCCCC.....',
+      '.....CCCCCCCCCCC.....',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+    ]
+  },
+  mecanic: {
+    p:{'.':'',A:'#d4a878',a:'#c09060',H:'#4a2e10',h:'#3a2008',C:'#3a4a22',c:'#2a3a14',T:'#2a3010',S:'#556633',s:'#445522',E:'#334422',P:'#ffaa00',N:'#eebb88',X:'#1a1a1a',W:'#ffaa00',b:'#889966'},
+    d:[
+      '.....hHHHHHHHHh......',
+      '....hHHHHHHHHHHh.....',
+      '.....HHaaaaaaaHH.....',
+      '.....HHaaaaaaaHH.....',
+      '.....HHaEXaEXaHH.....',
+      '.....HHaaPaaaPaHH....',
+      '.....HHaaaaaaaHH.....',
+      '.....HHaaaPPaaHH.....',
+      '......HHaaaaHHH......',
+      '.......aaaNaaa.......',
+      '......aaaaaaaaaa.....',
+      '.....CCCCCCCCCCC.....',
+      '.....CCWcCCCWcCC.....',
+      '.....CCWWCCWWcCC.....',
+      '.....CCCWWWWcCCC.....',
+      '.....CCCCCCCCCCC.....',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+    ]
+  },
+  taximetrist: {
+    p:{'.':'',A:'#d4a070',a:'#c09060',H:'#3a2010',h:'#2a1808',C:'#7a3810',c:'#5a2808',T:'#aa5518',S:'#556677',s:'#445566',E:'#334455',P:'#ffdd00',N:'#eebb88',X:'#1a1a1a',W:'#ffdd00',b:'#887755'},
+    d:[
+      '.....hHHHHHHHHh......',
+      '....hHHHHHHHHHHh.....',
+      '.....HHaaaaaaaHH.....',
+      '.....HHaaaaaaaHH.....',
+      '.....HHaEXaEXaHH.....',
+      '.....HHaaPaaaPaHH....',
+      '.....HHaaaaaaaHH.....',
+      '.....HHaaaPPaaHH.....',
+      '......HHaaaaHHH......',
+      '.......aaaNaaa.......',
+      '......aaaaaaaaaa.....',
+      '.....CCCCCCCCCCC.....',
+      '.....CCcTCCCTcCC.....',
+      '.....CCcTTCTTcCC.....',
+      '.....CWWWWWWWWCC.....',
+      '.....CCCCCCCCCCC.....',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+    ]
+  },
+  anonim: {
+    p:{'.':'',A:'#666677',a:'#555566',H:'#0a0a16',h:'#111120',C:'#111120',c:'#0a0a18',T:'#0e0e1e',S:'#1a1a2a',s:'#141420',E:'#dd2244',P:'#ff2244',N:'#888899',X:'#000000',Q:'#ff2244',b:'#333344'},
+    d:[
+      '...hHHHHHHHHHHHHh...',
+      '..hHHHHHHHHHHHHHHh..',
+      '..HHHHHHaaaaaaaHHHH.',
+      '..HHHHHHaaaaaaaHHHH.',
+      '..HHHHHHaQXaQXaHHHH.',
+      '..HHHHHHaaPaaaPaHHH.',
+      '..HHHHHHaaaaaaaHHHH.',
+      '..HHHHHHaaaPPaaHHHH.',
+      '..HHHHHHHaaaaHHHHHH.',
+      '...HHHHHHaNaHHHHHH..',
+      '....aaaaaaaaaaaa.....',
+      '....CCCCCCCCCCC......',
+      '....CCcCCCCCcCC......',
+      '....CCcCCCCCcCC......',
+      '....CCCcCCCcCCC......',
+      '....CCCCCCCCCCC......',
+      '.....TTTTTTTTT.......',
+      '.....TTTTTTTTT.......',
+      '.....TTTTTTTTT.......',
+      '.....TTTTTTTTT.......',
+      '.....TTT..TTTT.......',
+      '.....TTT..TTTT.......',
+      '.....TTT..TTTT.......',
+      '.....TTT..TTTT.......',
+    ]
+  },
+  it: {
+    p:{'.':'',A:'#e8c8a0',a:'#d8b890',H:'#1a1008',h:'#2a1808',C:'#1a2855',c:'#101e3e',T:'#223366',S:'#2a3a55',s:'#1a2a44',E:'#1a3388',P:'#00aaff',N:'#ffd8a0',X:'#1a1a1a',W:'#00aaff',b:'#aaccee'},
+    d:[
+      '.....hHHHHHHHHh......',
+      '....hHHHHHHHHHHh.....',
+      '.....HHaaaaaaaHH.....',
+      '.....HHaaaaaaaHH.....',
+      '.....HHaEXaEXaHH.....',
+      '.....HHaaPaaaPaHH....',
+      '.....HHaaaaaaaHH.....',
+      '.....HHaaaPPaaHH.....',
+      '......HHaaaaHHH......',
+      '.......aaaNaaa.......',
+      '......aaaaaaaaaa.....',
+      '.....CCCCCCCCCCC.....',
+      '.....CCWWWWWWWCC.....',
+      '.....CCcCCCCCcCC.....',
+      '.....CCcCCCCCcCC.....',
+      '.....CCCCCCCCCCC.....',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+    ]
+  },
+  intermediar: {
+    p:{'.':'',A:'#d4b090',a:'#c4a080',H:'#3a2010',h:'#2a1808',C:'#4a2818',c:'#3a1c10',T:'#662211',S:'#556677',s:'#445566',E:'#334455',P:'#ff6644',N:'#e8c088',X:'#1a1a1a',W:'#ff5533',b:'#887766'},
+    d:[
+      '.....hHHHHHHHHh......',
+      '....hHHHHHHHHHHh.....',
+      '.....HHaaaaaaaHH.....',
+      '.....HHaaaaaaaHH.....',
+      '.....HHaEXaEXaHH.....',
+      '.....HHaaPaaaPaHH....',
+      '.....HHaaaaaaaHH.....',
+      '.....HHaaaPPaaHH.....',
+      '......HHaaaaHHH......',
+      '.......aaaNaaa.......',
+      '......aaaaaaaaaa.....',
+      '.....CCCCCCCCCCC.....',
+      '.....CCWCCCCWCCC.....',
+      '.....CCWWCCWWCCC.....',
+      '.....CCCWWWWcCCC.....',
+      '.....CCCCCCCCCCC.....',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSSSSSSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+      '......SSS..SSSS......',
+    ]
+  }
+};
+
+// ============================================================
+// CASES — each flag has {text, isAlert: true/false}
+// Mix of real alerts + decoys so player must sort
+// ============================================================
+const ALL_CASES = [
+  {
+    id:1,av:'pensionar',risk:'high',riskLabel:'RISC RIDICAT',
+    name:'Ion Popescu',cnp:'1820314123456',act:'CI RX 123456',
+    cetatie:'Română',job:'Pensionar',beneficiary:'El însuși',
+    amountLabel:'12.500 LEI',amountClass:'large',
+    txDetail:'Amanetează bijuterii aur 24k, 310g\nPlată numerar',
+    history:'Prima vizită în agenție.\nNu există contract anterior.',
+    flags:[
+      {text:'Sumă >10.000 EUR echivalent',isAlert:true},
+      {text:'Prima tranzacție — fără istoric',isAlert:true},
+      {text:'Pensionar cu venituri fixe',isAlert:false},
+      {text:'Ocupație incompatibilă cu 310g aur',isAlert:true},
+      {text:'Bijuteriile sunt un obiect acceptat de lege',isAlert:false},
+      {text:'Plata în numerar',isAlert:false},
+    ],
+    lawRef:'Lg. 129/2019, Art. 6 — tranzacții ≥10.000 EUR necesită identificare completă + declarație beneficiar real',
+    correct:'report',
+    explanation:'Suma depășește pragul de 10.000 EUR. Pensionarul nu poate justifica 310g aur fără niciun istoric. Se completează RAS și declarație privind sursa bunurilor.',
+  },
+  {
+    id:2,av:'profesoara',risk:'low',riskLabel:'RISC SCĂZUT',
+    name:'Maria Ionescu',cnp:'2901122234567',act:'CI MX 654321',
+    cetatie:'Română',job:'Profesoară',beneficiary:'Ea însăși',
+    amountLabel:'800 LEI',amountClass:'',
+    txDetail:'Amanetează telefon Samsung Galaxy S21\nPlată numerar',
+    history:'Client fidel — 8 contracte în 2 ani.\nToate răscumpărate la termen.',
+    flags:[
+      {text:'Act de identitate valabil',isAlert:false},
+      {text:'Suma sub pragul de 10.000 EUR',isAlert:false},
+      {text:'Beneficiar = prezentant',isAlert:false},
+      {text:'Obiect de valoare mică',isAlert:false},
+      {text:'Istoric pozitiv de contracte',isAlert:false},
+      {text:'Ocupație cu venituri regulate',isAlert:false},
+    ],
+    lawRef:'Lg. 129/2019, Art. 11 — client cunoscut, fără indicatori de suspiciune, tranzacție de rutină',
+    correct:'accept',
+    explanation:'Client cu profil curat. Sumă mică, obiect obișnuit, istoric excelent. Niciun indicator de spălare. Identificare standard și se acceptă.',
+  },
+  {
+    id:3,av:'suspect',risk:'high',riskLabel:'RISC RIDICAT',
+    name:'Alexandru Vasile',cnp:'1750803345678',act:'CI AX 789012',
+    cetatie:'Română',job:'Fără ocupație declarată',beneficiary:'Terț: Gheorghe Marin',
+    amountLabel:'9.800 LEI',amountClass:'large',
+    txDetail:'Amanetează 5 ceasuri Rolex și Omega\nBeneficiarul real diferit de prezentant',
+    history:'A mai venit de 3 ori în luna curentă.\nSume totale acumulate: ~28.000 LEI.',
+    flags:[
+      {text:'Beneficiar real ≠ prezentant',isAlert:true},
+      {text:'Tranzacții multiple aceeași lună',isAlert:true},
+      {text:'Fără sursă de venit declarată',isAlert:true},
+      {text:'Suma sub pragul de 10.000 EUR',isAlert:false},
+      {text:'Bunuri de lux în cantitate mare',isAlert:true},
+      {text:'Act de identitate valabil',isAlert:false},
+    ],
+    lawRef:'Lg. 129/2019, Art. 6 + Art. 53 — structurare tranzacții + beneficiar real nedeclarat = indicatori RAS obligatoriu',
+    correct:'report',
+    explanation:'Structurare: suma sub prag dar tranzacții repetate acumulând >25.000 LEI. Beneficiar terț. Fără venit. Toți indicatorii = spălare. RAS obligatoriu.',
+  },
+  {
+    id:4,av:'hijab',risk:'med',riskLabel:'RISC MEDIU',
+    name:'Fatima Al-Rashid',cnp:'—',act:'Pașaport A7291033',
+    cetatie:'Iordaniană',job:'Antreprenor (declarație proprie)',beneficiary:'Ea însăși',
+    amountLabel:'3.200 LEI',amountClass:'',
+    txDetail:'Amanetează laptop MacBook Pro + cameră foto\nOferă pașaport ca document',
+    history:'Fără istoric în sistem.\nPrimă interacțiune.',
+    flags:[
+      {text:'Pașaport valabil prezentat',isAlert:false},
+      {text:'Fără CNP — cetățean străin',isAlert:false},
+      {text:'Suma sub pragul de 10.000 EUR',isAlert:false},
+      {text:'Iordania nu este pe lista FATF',isAlert:false},
+      {text:'Obiecte electronice uzuale',isAlert:false},
+      {text:'Fără istoric local',isAlert:false},
+    ],
+    lawRef:'Lg. 129/2019, Art. 11 + Art. 12 — cetățenii străini se identifică cu pașaport. Suma sub prag, fără indicatori reali.',
+    correct:'accept',
+    explanation:'Pașaport valid, Iordania nu e pe lista FATF, suma sub prag, obiectele uzuale. Fără istoric nu e în sine un indicator. Se completează KYC și se acceptă.',
+  },
+  {
+    id:5,av:'pep',risk:'high',riskLabel:'PEP ⚠',
+    name:'Bogdan Cristescu',cnp:'1880215456789',act:'CI BX 234567',
+    cetatie:'Română',job:'Consilier local (funcție publică)',beneficiary:'El însuși',
+    amountLabel:'15.000 LEI',amountClass:'huge',
+    txDetail:'Amanetează tablou și monede de aur colecție\nRambursare în 30 zile',
+    history:'Două vizite anterioare — sume mici (<500 LEI).',
+    flags:[
+      {text:'PEP — Persoană Expusă Politic',isAlert:true},
+      {text:'Sumă mare față de profilul anterior',isAlert:true},
+      {text:'Bunuri valoroase atipice',isAlert:true},
+      {text:'Cetățenie română',isAlert:false},
+      {text:'Act de identitate valabil',isAlert:false},
+      {text:'Beneficiar = prezentant',isAlert:false},
+    ],
+    lawRef:'Lg. 129/2019, Art. 20-21 — PEP necesită EDD (Due Diligence Sporit). Orice tranzacție cu PEP = aprobare supervizor AML.',
+    correct:'report',
+    explanation:'Consilier local = PEP. Legea impune EDD pentru orice PEP. Imposibil fără aprobarea responsabilului AML. Se suspendă și se raportează.',
+  },
+  {
+    id:6,av:'mecanic',risk:'low',riskLabel:'ACT EXPIRAT',
+    name:'Gheorghe Dumitrescu',cnp:'1601010567890',act:'CI GX 345678 — EXPIRAT',
+    cetatie:'Română',job:'Mecanic auto',beneficiary:'El însuși',
+    amountLabel:'1.200 LEI',amountClass:'',
+    txDetail:'Amanetează sculă electrică Bosch\nVrea numerar urgent',
+    history:'Client vechi — 12 contracte, bun platnic.\nÎntotdeauna respectat termenele.',
+    flags:[
+      {text:'Act de identitate EXPIRAT',isAlert:true},
+      {text:'Suma mică, sub orice prag',isAlert:false},
+      {text:'Urgența nu este indicator AML',isAlert:false},
+      {text:'Obiect de uz profesional obișnuit',isAlert:false},
+      {text:'Istoric excelent de contracte',isAlert:false},
+      {text:'Beneficiar = prezentant',isAlert:false},
+    ],
+    lawRef:'Lg. 129/2019, Art. 12 — identificarea cu act expirat este INTERZISĂ indiferent de alte circumstanțe.',
+    correct:'refuse',
+    explanation:'Un act expirat face imposibilă identificarea legală. Indiferent de istoricul clientului. Se invită să revină cu CI valabil. Refuz procedural, nu suspiciune AML.',
+  },
+  {
+    id:7,av:'taximetrist',risk:'low',riskLabel:'RISC SCĂZUT',
+    name:'Mircea Antonescu',cnp:'1700404678901',act:'CI MX 456789',
+    cetatie:'Română',job:'Taximetrist',beneficiary:'El însuși',
+    amountLabel:'450 LEI',amountClass:'',
+    txDetail:'Amanetează telefon Xiaomi Redmi\nNumerar',
+    history:'3 contracte anterioare.\nRăscumpărate cu mici întârzieri.',
+    flags:[
+      {text:'Suma mică — sub orice prag',isAlert:false},
+      {text:'Act de identitate valabil',isAlert:false},
+      {text:'Mici întârzieri la răscumpărare',isAlert:false},
+      {text:'Ocupație cu venituri variabile',isAlert:false},
+      {text:'Obiect uzual',isAlert:false},
+      {text:'Beneficiar = prezentant',isAlert:false},
+    ],
+    lawRef:'Lg. 129/2019, Art. 11 — profil clar, sumă mică, obiect uzual, fără indicatori de suspiciune',
+    correct:'accept',
+    explanation:'Tranzacție de rutină. Mici întârzieri sunt normale la venituri variabile. Profil consistent. Documentație standard și se acceptă.',
+  },
+  {
+    id:8,av:'anonim',risk:'high',riskLabel:'FĂRĂ IDENTITATE',
+    name:'CLIENT ANONIM',cnp:'— REFUZĂ —',act:'— REFUZĂ —',
+    cetatie:'Necunoscută',job:'Necunoscută',beneficiary:'— NU DECLARĂ —',
+    amountLabel:'7.500 LEI',amountClass:'large',
+    txDetail:'Aduce bijuterii aur — vrea evaluare\nRefuză să se identifice',
+    history:'Nu există date în sistem.',
+    flags:[
+      {text:'REFUZĂ identificarea',isAlert:true},
+      {text:'Sumă semnificativă fără identificare',isAlert:true},
+      {text:'Bijuteriile sunt obiecte acceptate',isAlert:false},
+      {text:'Suma sub 10.000 EUR',isAlert:false},
+      {text:'Fără date personale posibile',isAlert:true},
+      {text:'Nu se cunoaște beneficiarul real',isAlert:true},
+    ],
+    lawRef:'Lg. 129/2019, Art. 12 — identificarea clientului este OBLIGATORIE fără nicio excepție.',
+    correct:'refuse',
+    explanation:'Fără identificare tranzacția e imposibilă. Fără excepții. Acțiunea corectă e refuzul — nu raportarea (nu avem date despre cine e persoana).',
+  },
+  {
+    id:9,av:'it',risk:'med',riskLabel:'RISC MEDIU',
+    name:'Sorin Moldovan',cnp:'1851123789012',act:'CI SX 567890',
+    cetatie:'Română',job:'IT — Programator',beneficiary:'El însuși',
+    amountLabel:'8.900 LEI',amountClass:'large',
+    txDetail:'Amanetează 2 laptopuri gaming + 1 consolă PS5\nPlată card bancar',
+    history:'Prima tranzacție în această agenție.\nFără istoric local.',
+    flags:[
+      {text:'Suma apropiată de prag',isAlert:false},
+      {text:'Plata prin card — trasabilă',isAlert:false},
+      {text:'Profesia IT justifică echipamentul',isAlert:false},
+      {text:'Prima tranzacție fără istoric',isAlert:false},
+      {text:'Cantitate mare de echipament IT',isAlert:false},
+      {text:'Act de identitate valabil',isAlert:false},
+    ],
+    lawRef:'Lg. 129/2019 — suma sub 10.000 EUR, plată electronică trasabilă, profil economic justificat',
+    correct:'accept',
+    explanation:'Suma sub prag, card trasabil, IT justifică echipamentul scump. Apropierea de prag singură fără alți indicatori nu e suficientă. Se documentează și se acceptă.',
+  },
+  {
+    id:10,av:'intermediar',risk:'high',riskLabel:'RISC RIDICAT',
+    name:'Dorin Petre',cnp:'1791205890123',act:'CI DX 678901',
+    cetatie:'Română',job:'Văr al lui Ion Popescu',beneficiary:'Ion Popescu (absent)',
+    amountLabel:'12.000 LEI',amountClass:'huge',
+    txDetail:'Vrea să răscumpere contractul lui Ion Popescu\nNumerar',
+    history:'Ion Popescu — raportat anterior la ONPCSB.\nContract în evidența ONPCSB.',
+    flags:[
+      {text:'Beneficiar = persoana raportată anterior',isAlert:true},
+      {text:'Sumă >10.000 EUR',isAlert:true},
+      {text:'Intermediar fără procură legală',isAlert:true},
+      {text:'Legătură cu RAS existent',isAlert:true},
+      {text:'Act de identitate valabil',isAlert:false},
+      {text:'Obiectul este deja în agenție',isAlert:false},
+    ],
+    lawRef:'Lg. 129/2019, Art. 6 + Art. 53 — intermediar + legătură cu RAS anterior = RAS suplimentar obligatoriu',
+    correct:'report',
+    explanation:'Cineva încearcă să răscumpere bunurile unui client raportat la ONPCSB, prin intermediar, fără procură. Continuare directă a activității suspecte. RAS suplimentar. NU se eliberează bunurile.',
+  }
+];
+
+// ============================================================
+// DRAG & DROP STATE
+// ============================================================
+let dragChip = null;
+let chipPlacements = {}; // chipId -> 'alert'|'normal'|'source'
+
+function buildFlags(flags) {
+  chipPlacements = {};
+  const src = document.getElementById('flags-source');
+  const za = document.getElementById('zone-alert');
+  const zn = document.getElementById('zone-normal');
+  // clear zones except label
+  src.innerHTML = '';
+  const labelA = za.querySelector('.drop-zone-label');
+  const labelN = zn.querySelector('.drop-zone-label');
+  za.innerHTML = '';za.appendChild(labelA);
+  zn.innerHTML = '';zn.appendChild(labelN);
+
+  // shuffle flags
+  const shuffled = [...flags].sort(()=>Math.random()-.5);
+  shuffled.forEach((f,i) => {
+    const id = 'chip-'+i;
+    chipPlacements[id] = 'source';
+    const chip = document.createElement('div');
+    chip.className = 'flag-chip';
+    chip.id = id;
+    chip.textContent = f.text;
+    chip.dataset.idx = i;
+    chip.dataset.isAlert = f.isAlert ? '1' : '0';
+    chip.draggable = true;
+    chip.addEventListener('dragstart', e => {
+      dragChip = chip;
+      setTimeout(()=>chip.classList.add('dragging'),0);
+      e.dataTransfer.effectAllowed='move';
+    });
+    chip.addEventListener('dragend', () => {
+      chip.classList.remove('dragging');
+      dragChip = null;
+    });
+    // Touch support
+    chip.addEventListener('touchstart', onTouchStart, {passive:false});
+    chip.addEventListener('touchmove', onTouchMove, {passive:false});
+    chip.addEventListener('touchend', onTouchEnd);
+    src.appendChild(chip);
+  });
+  updateRemainingCount();
+  checkAllPlaced();
+}
+
+function onDragOver(e, zone) {
+  e.preventDefault();
+  document.getElementById('zone-'+zone).classList.add('drag-over');
+}
+function onDragLeave(e, zone) {
+  document.getElementById('zone-'+zone).classList.remove('drag-over');
+}
+function onDrop(e, zone) {
+  e.preventDefault();
+  document.getElementById('zone-'+zone).classList.remove('drag-over');
+  if (!dragChip) return;
+  placeChip(dragChip, zone);
+}
+
+function placeChip(chip, zone) {
+  const zoneEl = document.getElementById('zone-'+zone);
+  zoneEl.appendChild(chip);
+  chipPlacements[chip.id] = zone;
+  updateRemainingCount();
+  checkAllPlaced();
+}
+
+// Touch drag
+let touchChip = null, touchClone = null;
+function onTouchStart(e) {
+  touchChip = e.currentTarget;
+  const t = e.touches[0];
+  touchClone = touchChip.cloneNode(true);
+  touchClone.style.cssText = `position:fixed;opacity:.85;pointer-events:none;z-index:9000;width:${touchChip.offsetWidth}px;left:${t.clientX - touchChip.offsetWidth/2}px;top:${t.clientY - touchChip.offsetHeight/2}px;`;
+  document.body.appendChild(touchClone);
+  e.preventDefault();
+}
+function onTouchMove(e) {
+  if (!touchClone) return;
+  const t = e.touches[0];
+  touchClone.style.left = (t.clientX - touchClone.offsetWidth/2)+'px';
+  touchClone.style.top  = (t.clientY - touchClone.offsetHeight/2)+'px';
+  e.preventDefault();
+}
+function onTouchEnd(e) {
+  if (!touchClone || !touchChip) return;
+  document.body.removeChild(touchClone);
+  const t = e.changedTouches[0];
+  const el = document.elementFromPoint(t.clientX, t.clientY);
+  let zone = null;
+  if (el) {
+    const zoneEl = el.closest('.drop-zone');
+    if (zoneEl) {
+      if (zoneEl.id==='zone-alert') zone='alert';
+      else if (zoneEl.id==='zone-normal') zone='normal';
+    }
+  }
+  if (zone) placeChip(touchChip, zone);
+  touchClone = null; touchChip = null;
+}
+
+function updateRemainingCount() {
+  const total = Object.keys(chipPlacements).length;
+  const placed = Object.values(chipPlacements).filter(v=>v!=='source').length;
+  const rem = total - placed;
+  document.getElementById('remaining-count').textContent = rem;
+  document.getElementById('flags-counter').style.color = rem===0 ? 'var(--accent)' : 'var(--dim)';
+}
+
+function checkAllPlaced() {
+  const allPlaced = Object.values(chipPlacements).every(v=>v!=='source');
+  ['btn-accept','btn-refuse','btn-report'].forEach(id=>{
+    document.getElementById(id).disabled = !allPlaced;
+  });
+}
+
+function scoreFlagPlacement(flags) {
+  let correct = 0, total = 0;
+  const src = document.getElementById('flags-source');
+  const allChips = [...document.querySelectorAll('.flag-chip')];
+  allChips.forEach(chip => {
+    const isAlert = chip.dataset.isAlert === '1';
+    const placed = chipPlacements[chip.id];
+    const correct_zone = isAlert ? 'alert' : 'normal';
+    total++;
+    if (placed === correct_zone) {
+      correct++;
+      chip.classList.add('correct-chip');
+    } else {
+      chip.classList.add('wrong-chip');
+    }
+  });
+  return {correct, total};
+}
+
+// ============================================================
+// GAME STATE
+// ============================================================
+let G={cases:[],cur:0,score:0,lives:3,results:[],timer:null,timeLeft:60,answered:false,
+  player:{nume:'',prenume:'',agentie:''}};
+
+function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
+
+function registerAndStart() {
+  const n = document.getElementById('inp-nume').value.trim();
+  const p = document.getElementById('inp-prenume').value.trim();
+  const a = document.getElementById('inp-agentie').value.trim();
+  if (!n || !p || !a) {
+    ['inp-nume','inp-prenume','inp-agentie'].forEach(id=>{
+      const el=document.getElementById(id);
+      if(!el.value.trim()) el.style.borderColor='var(--danger)';
+      else el.style.borderColor='';
+    });
+    return;
+  }
+  G.player = {nume:n, prenume:p, agentie:a};
+  document.getElementById('screen-register').classList.remove('active');
+  document.getElementById('game-screen').style.display='flex';
+  G.cases=shuffle(ALL_CASES).slice(0,10);G.cur=0;G.score=0;G.lives=3;G.results=[];
+  buildProgress();loadCase(0);
+}
+
+function buildProgress(){
+  const w=document.getElementById('progress-wrap');w.innerHTML='';
+  for(let i=0;i<10;i++){const c=document.createElement('div');c.className='prog-cell'+(i===0?' current':'');c.id='prog-'+i;w.appendChild(c);}
+}
+function updateProgress(idx,ok){
+  const c=document.getElementById('prog-'+idx);if(c){c.classList.remove('current');c.classList.add(ok?'done-ok':'done-bad');}
+  if(idx+1<10){const n=document.getElementById('prog-'+(idx+1));if(n)n.classList.add('current');}
+}
+
+function loadCase(idx){
+  const c=G.cases[idx];G.answered=false;
+  document.getElementById('hud-client').textContent=(idx+1)+'/10';
+  document.getElementById('hud-score').textContent=G.score;
+  updateLives();
+
+  document.getElementById('f-name').textContent=c.name;
+  document.getElementById('f-cnp').textContent=c.cnp;
+  const idEl=document.getElementById('f-id');idEl.textContent=c.act;idEl.className='field-val'+(c.act.includes('EXPIRAT')?' bad':'');
+  document.getElementById('f-citizen').textContent=c.cetatie;
+  document.getElementById('f-job').textContent=c.job;
+  document.getElementById('f-bene').textContent=c.beneficiary;
+
+  const am=document.getElementById('tx-amount');am.textContent=c.amountLabel;am.className='tx-amount '+(c.amountClass||'');
+  document.getElementById('tx-detail').textContent=c.txDetail;
+  document.getElementById('history-text').textContent=c.history;
+
+  const rb=document.getElementById('risk-badge');rb.textContent=c.riskLabel;rb.className='risk-badge '+c.risk;
+
+  buildFlags(c.flags);
+
+  document.getElementById('feedback').classList.remove('show');
+  document.getElementById('decision-area').style.display='flex';
+  document.getElementById('flags-arena').style.display='flex';
+
+  // Avatar
+  const canvas=document.getElementById('av-canvas');
+  const def=AV[c.av]||AV.suspect;
+  drawAv(canvas,def);
+  canvas.classList.remove('walk-in');void canvas.offsetWidth;canvas.classList.add('walk-in');
+
+  startTimer();
+}
+
+function startTimer(){
+  clearInterval(G.timer);G.timeLeft=60;updateTimerBar();
+  G.timer=setInterval(()=>{G.timeLeft--;updateTimerBar();if(G.timeLeft<=0){clearInterval(G.timer);if(!G.answered)timeOut();}},1000);
+}
+function updateTimerBar(){
+  const b=document.getElementById('timer-bar');
+  b.style.width=(G.timeLeft/60*100)+'%';
+  b.style.background=G.timeLeft<=15?'var(--danger)':G.timeLeft<=30?'var(--warn)':'var(--accent)';
+}
+function timeOut(){G.answered=true;G.lives--;G.results.push({correct:false,flagScore:0});showFeedback(null,G.cases[G.cur]);}
+
+function decide(choice){
+  if(G.answered)return;G.answered=true;clearInterval(G.timer);
+  const c=G.cases[G.cur];const ok=choice===c.correct;
+  const {correct:fc,total:ft}=scoreFlagPlacement(c.flags);
+  const flagBonus=Math.round((fc/ft)*50);
+  const decisionPts=ok?(100+Math.floor(G.timeLeft*2)+flagBonus):0;
+  if(ok){G.score+=decisionPts;}else{G.lives--;}
+  updateProgress(G.cur,ok);
+  G.results.push({correct:ok,choice,flagScore:fc,flagTotal:ft});
+  flashScreen(ok);showFeedback(choice,c,ok,decisionPts,fc,ft);
+}
+
+function flashScreen(ok){
+  const f=document.getElementById('flash-overlay');f.className=ok?'ok':'bad';
+  setTimeout(()=>f.className='',250);
+}
+
+function showFeedback(choice,c,isCorrect,pts,fc,ft){
+  document.getElementById('decision-area').style.display='none';
+  document.getElementById('flags-arena').style.display='none';
+  const fb=document.getElementById('feedback');fb.classList.add('show');
+
+  const res=document.getElementById('fb-result');
+  const exp=document.getElementById('fb-explain');
+
+  if(choice===null){
+    res.textContent='⏱ TIMP EXPIRAT!';res.className='fb-result wrong';
+    exp.textContent='Ai rămas fără timp. '+c.explanation;
+  } else if(isCorrect){
+    res.textContent='✓ CORECT! +'+pts+' PTS';res.className='fb-result correct';
+    exp.textContent=c.explanation;
+  } else {
+    const L={accept:'ACCEPTĂ',refuse:'REFUZĂ',report:'RAPORTEAZĂ'};
+    res.textContent='✕ GREȘIT! Corect: '+(L[c.correct]||c.correct);res.className='fb-result wrong';
+    exp.textContent=c.explanation;
+  }
+  document.getElementById('fb-law').textContent='📋 '+c.lawRef;
+
+  // flags review
+  const rev=document.getElementById('fb-flags-review');
+  rev.innerHTML='';
+  if(fc!==undefined){
+    c.flags.forEach((f,i)=>{
+      const chip=document.createElement('div');
+      chip.style.cssText=`padding:4px 9px;font-size:14px;border:1px solid;${f.isAlert?'border-color:var(--danger);color:var(--danger);background:rgba(255,51,85,.06)':'border-color:var(--accent);color:var(--accent);background:rgba(0,255,136,.06)'}`;
+      chip.textContent=(f.isAlert?'⚠ ':'✓ ')+f.text;
+      rev.appendChild(chip);
+    });
+    const scoreEl=document.createElement('div');
+    scoreEl.style.cssText='width:100%;font-family:"Press Start 2P",monospace;font-size:8px;color:var(--info);margin-top:4px;';
+    scoreEl.textContent='SEMNE CORECTE: '+(fc||0)+'/'+(ft||0);
+    rev.appendChild(scoreEl);
+  }
+
+  document.getElementById('hud-score').textContent=G.score;
+  updateLives();
+  fb.querySelector('.btn-next').textContent=(G.lives<=0||G.cur>=9)?'FINALIZEAZĂ ▶':'URMĂTOR CLIENT ▶';
+}
+
+function updateLives(){
+  const m=['❤ ❤ ❤','❤ ❤ ♡','❤ ♡ ♡','♡ ♡ ♡'];
+  document.getElementById('hud-lives').textContent=m[Math.max(0,3-G.lives)];
+}
+
+function nextClient(){
+  if(G.lives<=0||G.cur>=9){endGame();return;}
+  G.cur++;loadCase(G.cur);
+}
+
+// ============================================================
+// END + SHEETS
+// ============================================================
+async function endGame(){
+  clearInterval(G.timer);
+  document.getElementById('game-screen').style.display='none';
+  document.getElementById('screen-end').classList.add('active');
+
+  const correct=G.results.filter(r=>r.correct).length;
+  const total=G.results.length;
+  const pct=Math.round(correct/total*100);
+  const flagsTotal=G.results.reduce((s,r)=>(r.flagTotal||0)+s,0);
+  const flagsCorrect=G.results.reduce((s,r)=>(r.flagScore||0)+s,0);
+
+  let grade,gc,msg;
+  if(pct>=90){grade='S';gc='grade-S';msg='Expert AML. Îți poți instrui colegii.';}
+  else if(pct>=70){grade='A';gc='grade-A';msg='Solid. Cunoști procedurile esențiale.';}
+  else if(pct>=50){grade='B';gc='grade-B';msg='Acceptabil. Recitește procedura AML.';}
+  else if(pct>=30){grade='C';gc='grade-C';msg='Insuficient. Training suplimentar necesar.';}
+  else{grade='F';gc='grade-F';msg='ATENȚIE: cunoștințe insuficiente. Consultați responsabilul AML.';}
+
+  document.getElementById('end-title').textContent=G.lives<=0?'GAME OVER':'MISIUNE COMPLETĂ';
+  document.getElementById('end-score').innerHTML=`<span class="${gc}">GRAD: ${grade}</span>`;
+  document.getElementById('end-msg').textContent=msg;
+  document.getElementById('end-breakdown').innerHTML=`
+    <div>SCOR FINAL: <span>${G.score} pts</span></div>
+    <div>DECIZII CORECTE: <span>${correct}/${total}</span> (${pct}%)</div>
+    <div>SEMNE ALERTĂ CORECTE: <span>${flagsCorrect}/${flagsTotal}</span></div>
+    <div>VIEȚI RĂMASE: <span>${Math.max(0,G.lives)}/3</span></div>
+  `;
+
+  // Send to Google Form (no CORS issues)
+  try {
+    const FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSfYYAJptMdgQYReLo5LwOVWoYLFaddlHAHi9GPzx7KQRhs4yQ/formResponse';
+    const iframe = document.createElement('iframe');
+    iframe.name = 'hidden-form-target';
+    iframe.style.display = 'none';
+    document.body.appendChild(iframe);
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = FORM_URL;
+    form.target = 'hidden-form-target';
+    const fields = {
+      'entry.1291212174': G.player.nume,
+      'entry.1764165753': G.player.prenume,
+      'entry.135760562':  G.player.agentie,
+      'entry.2083690258': String(G.score),
+      'entry.108243353':  grade,
+      'entry.795303901':  correct+'/'+total
+    };
+    Object.entries(fields).forEach(([name,value])=>{
+      const inp = document.createElement('input');
+      inp.type='hidden'; inp.name=name; inp.value=value;
+      form.appendChild(inp);
+    });
+    document.body.appendChild(form);
+    form.submit();
+  } catch(e){console.log('Form error',e);}
+
+  // Load leaderboard via Apps Script
+  loadLeaderboard(G.player.prenume+' '+G.player.nume);
+}
+
+async function loadLeaderboard(myName) {
+  try {
+    const res = await fetch('https://script.google.com/macros/s/AKfycbzAanitWAJpKt35WEvWzBK10Q_BBw9pPpdg9HnTO2d9W3uVI221YPCvyBJm8swPUStv/exec?t='+Date.now());
+    const json = await res.json();
+    if (json.status==='ok' && json.data && json.data.length>0) {
+      const rows = json.data
+        .filter(r=>r.scor!==undefined&&r.scor!=='')
+        .sort((a,b)=>Number(b.scor)-Number(a.scor))
+        .slice(0,15);
+
+      document.getElementById('lb-loading').style.display='none';
+      const tbl=document.getElementById('lb-table');
+      tbl.style.display='block';
+      const gradeColor={'S':'var(--accent)','A':'#88ff44','B':'var(--warn)','C':'#ff8800','F':'var(--danger)'};
+      tbl.innerHTML=`
+        <div class="lb-row header">
+          <div>#</div><div>JUCĂTOR</div><div>AGENȚIE</div><div>SCOR</div><div>GRAD</div>
+        </div>
+        ${rows.map((r,i)=>{
+          const fullName=((r.prenume||'')+' '+(r.nume||'')).trim();
+          const isMe=fullName.toLowerCase()===myName.toLowerCase();
+          const rankDisplay=i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1);
+          const gc=gradeColor[r.grad]||'var(--dim)';
+          return `<div class="lb-row${isMe?' me':''}">
+            <div class="lb-rank${i<3?' gold':''}">${rankDisplay}</div>
+            <div>${fullName||'—'}</div>
+            <div style="color:var(--dim);font-size:15px">${r.agentie||'—'}</div>
+            <div class="lb-score">${r.scor||0}</div>
+            <div class="lb-grade" style="color:${gc}">${r.grad||'—'}</div>
+          </div>`;
+        }).join('')}
+      `;
+    } else {
+      document.getElementById('lb-loading').textContent='Fii primul în clasament!';
+    }
+  } catch(e) {
+    document.getElementById('lb-loading').textContent='Clasamentul se actualizează în curând.';
+  }
+}
+</script>
+</body>
+</html>
